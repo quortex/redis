@@ -7,6 +7,13 @@ DATA_DIR=${DATA_DIR:-"/data"}
 NODE_CONF_DIR=${NODE_CONF_DIR:-"/node-conf"}
 EXTERNAL_CONFIG_FILE=${EXTERNAL_CONFIG_FILE:-"/etc/redis/external.conf.d/redis-additional.conf"}
 REDIS_MAJOR_VERSION=${REDIS_MAJOR_VERSION:-"v7"}
+REDIS_CLUSTER_DYNAMIC_IPS=${REDIS_CLUSTER_DYNAMIC_IPS:-"true"}
+REDIS_NODES=${REDIS_NODES:-""}
+REDIS_DNS_RETRIES=${REDIS_DNS_RETRIES:-120}
+REDIS_PORT=${REDIS_PORT:-6379}
+REDIS_PORT_NUMBER=${REDIS_PORT_NUMBER:-${REDIS_PORT}}
+REDIS_TLS_ENABLED=${REDIS_TLS_ENABLED:-"no"}
+REDIS_TLS_PORT_NUMBER=${REDIS_TLS_PORT_NUMBER:-${REDIS_PORT}}
 
 apply_permissions() {
     chgrp -R 1000 /etc/redis
@@ -78,6 +85,10 @@ tls_setup() {
         echo "Running without TLS mode"
     fi
 }
+
+# Load cluster IP update library (Apache-2.0 licensed, from Broadcom/Bitnami)
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+. "${SCRIPT_DIR}/lib/librediscluster.sh"
 
 acl_setup(){
     if [[ "$ACL_MODE" == "true" ]]; then
@@ -165,6 +176,9 @@ main_function() {
     common_operation
     set_redis_password
     redis_mode_setup
+    if [[ "${SETUP_MODE}" == "cluster" && "${REDIS_CLUSTER_DYNAMIC_IPS}" == "true" && -n "${REDIS_NODES}" ]]; then
+        redis_cluster_update_ips
+    fi
     persistence_setup
     tls_setup
     acl_setup
